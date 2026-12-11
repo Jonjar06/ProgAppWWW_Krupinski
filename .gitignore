@@ -4,5 +4,5 @@ cfg_auth.php
 cfg_mail.php
 cfg_admin.php
 composer.phar
-vendor/*
+**/vendor/*
 !**/vendor/jquery-4.0.0.min.js

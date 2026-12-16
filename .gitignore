@@ -6,3 +6,7 @@ cfg_admin.php
 composer.phar
 **/vendor/*
 !**/vendor/jquery-4.0.0.min.js
+*.log
+*_backup.sql
+*.sql.bak
+mailpit-data/

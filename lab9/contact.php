@@ -30,7 +30,8 @@ function wyslijMail($odbiorca, $temat, $tresc, $reply_to = '')
         throw new Exception("Nie udało się wysłać wiadomości.");
     }
 }
-function PokazKontakt() {
+function PokazKontakt()
+{
     if (empty($_SESSION['csrf_kontakt'])) {
         $_SESSION['csrf_kontakt'] = bin2hex(random_bytes(32));
     }
@@ -80,7 +81,41 @@ function PokazKontakt() {
     </form>
     <?php
 }
-function wyslijMailKontakt() {
+/**
+ * Waliduje dane formularza kontaktowego.
+ *
+ * @param mixed $email Adres e-mail klienta.
+ * @param mixed $temat Temat wiadomości.
+ * @param mixed $tresc Treść wiadomości.
+ * @return array Tablica z kluczami 'blad' i 'dane'.
+ */
+function WalidujKontakt($email, $temat, $tresc)
+{
+    if (!is_string($email) || !is_string($temat) || !is_string($tresc)) {
+        return ['blad' => 'Nieprawidłowe dane wejściowe.', 'dane' => null];
+    }
+
+    $email = trim($email);
+    $temat = trim($temat);
+    $tresc = trim($tresc);
+    $dane = ['email' => $email, 'temat' => $temat, 'tresc' => $tresc];
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return ['blad' => 'Podaj poprawny adres e-mail.', 'dane' => $dane];
+    }
+
+    if (mb_strlen($temat, 'UTF-8') < 3 || mb_strlen($temat, 'UTF-8') > 120) {
+        return ['blad' => 'Temat musi mieć od 3 do 120 znaków.', 'dane' => $dane];
+    }
+
+    if (mb_strlen($tresc, 'UTF-8') < 10 || mb_strlen($tresc, 'UTF-8') > 2000) {
+        return ['blad' => 'Treść musi mieć od 10 do 2000 znaków.', 'dane' => $dane];
+    }
+
+    return ['blad' => '', 'dane' => $dane];
+}
+function wyslijMailKontakt()
+{
     global $kodHttp;
 
     $token = $_POST['csrf_kontakt'] ?? null;
@@ -98,34 +133,23 @@ function wyslijMailKontakt() {
     $email = $_POST['email'] ?? null;
     $temat = $_POST['temat'] ?? null;
     $tresc = $_POST['tresc'] ?? null;
+
     $_SESSION['kontakt_dane'] = [
             'email' => is_string($email) ? $email : '',
             'temat' => is_string($temat) ? $temat : '',
             'tresc' => is_string($tresc) ? $tresc : ''
     ];
-    if (!is_string($email) || !is_string($temat) || !is_string($tresc)) {
+
+    $wynik = WalidujKontakt($email, $temat, $tresc);
+    if ($wynik['blad'] !== '') {
         $kodHttp = 400;
-        $_SESSION['kontakt_blad'] = "Nieprawidłowe dane wejściowe.";
+        $_SESSION['kontakt_blad'] = $wynik['blad'];
         return;
     }
-    $email = trim($email);
-    $temat = trim($temat);
-    $tresc = trim($tresc);
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $kodHttp = 400;
-        $_SESSION['kontakt_blad'] = "Podaj poprawny adres e-mail.";
-        return;
-    }
-    if (mb_strlen($temat, 'UTF-8') < 3 || mb_strlen($temat, 'UTF-8') > 120) {
-        $kodHttp = 400;
-        $_SESSION['kontakt_blad'] = "Temat musi mieć od 3 do 120 znaków.";
-        return;
-    }
-    if (mb_strlen($tresc, 'UTF-8') < 10 || mb_strlen($tresc, 'UTF-8') > 2000) {
-        $kodHttp = 400;
-        $_SESSION['kontakt_blad'] = "Treść musi mieć od 10 do 2000 znaków.";
-        return;
-    }
+
+    $email = $wynik['dane']['email'];
+    $temat = $wynik['dane']['temat'];
+    $tresc = $wynik['dane']['tresc'];
     global $mail_to;
     $stalyTemat = "Nowa wiadomość z formularza kontaktowego";
     $pelnaTresc = "Temat od klienta: " . $temat . "\n\nTreść:\n" . $tresc;

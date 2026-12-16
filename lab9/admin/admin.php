@@ -98,23 +98,40 @@ function OczyscHtml(string $brudnyHtml): string {
     $purifier = new HTMLPurifier($config);
     return $purifier->purify($brudnyHtml);
 }
+/**
+ * Sprawdza, czy admin jest zalogowany i czy session_version zgadza się z bazą.
+ *
+ * @param PDO $pdo_auth Połączenie PDO do tabeli admin_accounts.
+ * @return bool True, jeśli sesja admina jest ważna.
+ */
+function SprawdzSesjeAdmina($pdo_auth)
+{
+    if (empty($_SESSION['admin_zalogowany']) || empty($_SESSION['admin_id']) || !isset($_SESSION['admin_session_version'])) {
+        return false;
+    }
 
-$zalogowany = false;
-if (isset($_SESSION['admin_zalogowany']) && $_SESSION['admin_zalogowany'] === true) {
     try {
-        $stmtAuth = $pdo_auth->prepare('SELECT session_version FROM admin_accounts WHERE id = :id LIMIT 1');
-        $stmtAuth->execute(['id' => $_SESSION['admin_id']]);
-        $authCheck = $stmtAuth->fetch(PDO::FETCH_ASSOC);
+        $stmt = $pdo_auth->prepare('SELECT session_version FROM admin_accounts WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $_SESSION['admin_id']]);
+        $konto = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if ($authCheck && (int)$authCheck['session_version'] === (int)$_SESSION['admin_session_version']) {
-            $zalogowany = true;
-        } else {
-            unset($_SESSION['admin_zalogowany'], $_SESSION['admin_id'], $_SESSION['admin_session_version'], $_SESSION['csrf_admin']);
+        if ($konto && (int)$konto['session_version'] === (int)$_SESSION['admin_session_version']) {
+            return true;
         }
     } catch (PDOException $e) {
-        error_log('Błąd weryfikacji sesji admina: ' . $e->getMessage());
+        error_log('Błąd sprawdzania sesji admina: ' . $e->getMessage());
     }
+
+    unset(
+            $_SESSION['admin_zalogowany'],
+            $_SESSION['admin_id'],
+            $_SESSION['admin_session_version'],
+            $_SESSION['csrf_admin']
+    );
+
+    return false;
 }
+$zalogowany = (!$blad_serwera) ? SprawdzSesjeAdmina($pdo_auth) : false;
 $dozwoloneAkcje = ['lista', 'dodaj', 'edytuj', 'usun'];
 $akcjaParam = $_GET['akcja'] ?? 'lista';
 $akcja = (is_string($akcjaParam) && in_array($akcjaParam, $dozwoloneAkcje, true)) ? $akcjaParam : 'lista';
